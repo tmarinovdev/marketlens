@@ -15,6 +15,10 @@ import type {
   MarketSnapshot,
 } from "@/features/market-data/types/market-data";
 import { chartRanges } from "@/features/market-data/types/market-data";
+import {
+  formatChartTime,
+  formatPrice,
+} from "@/features/market-data/utils/format-market-data";
 
 const chartConfig = {
   price: { label: "Price" },
@@ -44,25 +48,6 @@ interface InstrumentChartCardProps {
   readonly historyError: boolean;
   readonly onHistoryRetry?: () => void;
   readonly onRangeChange: (range: ChartRange) => void;
-}
-
-function formatPrice(value: number, currency: string): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: value < 1 ? 4 : 2,
-    maximumFractionDigits: value < 1 ? 4 : 2,
-  }).format(value);
-}
-
-function formatChartTime(timestamp: string, range: ChartRange): string {
-  const options: Intl.DateTimeFormatOptions =
-    range === "1D"
-      ? { hour: "numeric", minute: "2-digit" }
-      : { month: "short", day: "numeric", year: "numeric" };
-  return new Intl.DateTimeFormat(undefined, options).format(
-    new Date(timestamp),
-  );
 }
 
 export function InstrumentChartCard({
@@ -113,7 +98,9 @@ export function InstrumentChartCard({
           <>
             <div>
               <p className="text-2xl font-semibold tracking-tight tabular-nums">
-                {formatPrice(snapshot.price, instrument.currency)}
+                {formatPrice(snapshot.price, instrument.currency, {
+                  fixedPrecision: true,
+                })}
               </p>
               {snapshot.asOf ? (
                 <p className="mt-0.5 text-[0.65rem] text-muted-foreground">
@@ -203,7 +190,9 @@ export function InstrumentChartCard({
                     }
                     formatter={(value) => (
                       <span className="font-mono font-medium tabular-nums">
-                        {formatPrice(Number(value), instrument.currency)}
+                        {formatPrice(Number(value), instrument.currency, {
+                          fixedPrecision: true,
+                        })}
                       </span>
                     )}
                   />

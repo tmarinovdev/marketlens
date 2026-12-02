@@ -1,11 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import {
-  useEffect,
-  useState,
-  useSyncExternalStore,
-  type SubmitEvent,
-} from "react";
+import { useEffect, useState, type SubmitEvent } from "react";
 import { Button } from "@/components/ui/button";
 import {
   logIn,
@@ -14,7 +9,7 @@ import {
   resendVerification,
 } from "../api";
 
-const subscribeToHydration = () => () => {};
+import { useHydrated } from "@/hooks/use-hydrated";
 
 export function AuthForm({
   mode,
@@ -28,11 +23,7 @@ export function AuthForm({
   automaticSignInFailed?: boolean;
 }) {
   const isRegistration = mode === "register";
-  const hydrated = useSyncExternalStore(
-    subscribeToHydration,
-    () => true,
-    () => false,
-  );
+  const hydrated = useHydrated();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");

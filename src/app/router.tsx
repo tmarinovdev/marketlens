@@ -28,6 +28,7 @@ export function createRouter(
     Wrap: StrictModeWrapper,
   });
 
+  // The integration adds QueryClientProvider around Wrap and hydrates this cache.
   setupRouterSsrQueryIntegration({ router, queryClient });
 
   return router;

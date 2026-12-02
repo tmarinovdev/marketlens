@@ -22,13 +22,13 @@ describe("parseServerEnv", () => {
         ...validServerEnv,
         SUPABASE_SECRET_KEY: "sb_publishable_wrong_boundary",
       }),
-    ).toThrowError("Invalid server environment");
+    ).toThrow("Invalid server environment");
   });
 
   it("requires a sufficiently long secret for cron execution", () => {
     expect(() =>
       parseCronEnv({ ...validServerEnv, CRON_SECRET: "too-short" }),
-    ).toThrowError("Invalid cron environment");
+    ).toThrow("Invalid cron environment");
 
     expect(
       parseCronEnv({

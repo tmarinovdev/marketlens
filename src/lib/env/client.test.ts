@@ -22,6 +22,6 @@ describe("parseClientEnv", () => {
         VITE_SUPABASE_URL: "http://example.supabase.co",
         VITE_SUPABASE_PUBLISHABLE_KEY: "legacy-or-invalid-key",
       }),
-    ).toThrowError("Invalid browser environment");
+    ).toThrow("Invalid browser environment");
   });
 });

@@ -32,11 +32,14 @@ const themeScript = `try{if(localStorage.getItem("marketlens-theme")==="dark"){d
 export const Route = createRootRouteWithContext<RouterContext>()({
   loader: async ({ context }) => {
     if (context.initialAuthUser && context.loadOwnedWatchlist) {
-      // A data error belongs to the watchlist UI, not the entire document.
-      await context.queryClient.prefetchQuery({
-        ...ownedWatchlistQueryOptions(context.initialAuthUser.id),
-        queryFn: context.loadOwnedWatchlist,
-      });
+      await context.queryClient
+        .query({
+          ...ownedWatchlistQueryOptions(context.initialAuthUser.id),
+          queryFn: context.loadOwnedWatchlist,
+        })
+        .catch(() => {
+          // Let the watchlist handle load failures without failing the route.
+        });
     }
     return { authUser: context.initialAuthUser };
   },

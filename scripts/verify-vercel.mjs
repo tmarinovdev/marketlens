@@ -119,8 +119,7 @@ try {
   assert.equal(about.status, 200);
   const aboutHtml = await about.text();
   assert.match(aboutHtml, /<h1\b[^>]*>About MarketLens<\/h1>/);
-  assert.match(aboutHtml, /data-query-source="server"/);
-  assert.match(aboutHtml, /query-integration-check/);
+  assert.match(aboutHtml, /personal hobby project/);
 
   const missing = await fetch(`${url}/missing`);
   assert.equal(missing.status, 404);

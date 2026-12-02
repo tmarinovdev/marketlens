@@ -47,4 +47,5 @@ export const instrumentDetailSchema = instrumentQuoteSchema.extend({
 });
 
 export type InstrumentQuote = z.infer<typeof instrumentQuoteSchema>;
+export type InstrumentDetailQuote = z.infer<typeof instrumentDetailSchema>;
 export type InstrumentSession = z.infer<typeof instrumentSessionSchema>;

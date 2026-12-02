@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { NewsCard } from "./market-news";
+import { NewsCard } from "./news-card";
 
 describe("NewsCard", () => {
   it("shows an accessible external article link and relevant symbols", () => {

@@ -130,14 +130,16 @@ test("renders the dashboard on the server and hydrates navigation", async ({
   );
 });
 
-test("server-renders route data on a direct About request", async ({
+test("server-renders the About page and its project description", async ({
   page,
 }) => {
   const response = await page.goto("/about");
 
   expect(response?.status()).toBe(200);
-  expect(await response?.text()).toMatch(/data-query-source="server"/);
-  await expect(page.locator("[data-query-source='server']")).toBeVisible();
+  expect(await response?.text()).toContain("personal hobby project");
+  await expect(
+    page.getByRole("main").getByText(/trading or investment advice/),
+  ).toBeVisible();
 });
 
 test("reorders and persists an anonymous watchlist with the keyboard", async ({

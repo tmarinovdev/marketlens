@@ -6,10 +6,8 @@ import {
   redirect,
 } from "@tanstack/react-router";
 import { useAuthUser } from "@/features/auth/auth-provider";
-import {
-  InstrumentDetail,
-  InstrumentDetailSkeleton,
-} from "@/features/instruments/components/instrument-detail";
+import { InstrumentDetail } from "@/features/instruments/components/instrument-detail";
+import { InstrumentDetailSkeleton } from "@/features/instruments/components/instrument-detail-skeleton";
 import { instrumentSymbolSchema } from "@/features/market-data/types/instrument-detail";
 
 export const Route = createFileRoute("/instrument/$symbol")({

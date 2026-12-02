@@ -63,6 +63,8 @@ export default function DetailPriceChart({
       },
       timeScale: {
         timeVisible: intraday,
+        // Keep fitContent from stretching a handful of opening candles.
+        maxBarSpacing: mode === "candles" ? 16 : 0,
         tickMarkFormatter: (time: Time) =>
           typeof time === "number" ? formatter.format(time * 1000) : null,
       },
