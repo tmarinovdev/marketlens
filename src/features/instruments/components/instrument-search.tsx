@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChartNoAxesCombined, LoaderCircle, Search } from "lucide-react";
-import { useId, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import type { InstrumentSearchResult } from "../api/search-instruments";
 import {
@@ -20,6 +20,7 @@ export function InstrumentSearch({
   disabled = false,
 }: InstrumentSearchProps) {
   const listboxId = useId();
+  const searchRoot = useRef<HTMLDivElement>(null);
   const [inputValue, setInputValue] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -37,6 +38,24 @@ export function InstrumentSearch({
   const showPanel = isOpen && isEligible;
   const activeResult = results[activeIndex];
 
+  useEffect(() => {
+    if (!showPanel) return;
+
+    function dismissOutside(event: PointerEvent) {
+      if (
+        event.target instanceof Node &&
+        !searchRoot.current?.contains(event.target)
+      ) {
+        setIsOpen(false);
+        setActiveIndex(-1);
+      }
+    }
+
+    document.addEventListener("pointerdown", dismissOutside, true);
+    return () =>
+      document.removeEventListener("pointerdown", dismissOutside, true);
+  }, [showPanel]);
+
   function selectInstrument(instrument: InstrumentSearchResult) {
     onSelect?.(instrument);
     setInputValue("");
@@ -45,7 +64,7 @@ export function InstrumentSearch({
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Escape") {
+    if (event.key === "Escape" || event.key === "Tab") {
       setIsOpen(false);
       setActiveIndex(-1);
       return;
@@ -71,11 +90,19 @@ export function InstrumentSearch({
 
   return (
     <div
+      ref={searchRoot}
       role="search"
       className="relative col-span-2 row-start-2 lg:col-span-1 lg:col-start-2 lg:row-start-1"
-      onBlur={() => {
-        setIsOpen(false);
-        setActiveIndex(-1);
+      onBlur={(event) => {
+        // A touch selection can blur the input without a focus destination
+        // before click fires. Outside presses are handled separately.
+        if (
+          event.relatedTarget &&
+          !event.currentTarget.contains(event.relatedTarget)
+        ) {
+          setIsOpen(false);
+          setActiveIndex(-1);
+        }
       }}
     >
       <div className="flex h-11 items-center gap-3 rounded-xl border border-input bg-background/80 px-3 shadow-xs transition-[border-color,box-shadow] focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/15">
@@ -142,7 +169,10 @@ export function InstrumentSearch({
                   aria-selected={index === activeIndex}
                   tabIndex={-1}
                   className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left outline-none hover:bg-accent hover:text-accent-foreground aria-selected:bg-accent aria-selected:text-accent-foreground"
-                  onPointerDown={(event) => event.preventDefault()}
+                  onPointerDown={(event) => {
+                    if (event.pointerType === "mouse" && event.button === 0)
+                      event.preventDefault();
+                  }}
                   onMouseEnter={() => setActiveIndex(index)}
                   onClick={() => selectInstrument(instrument)}
                 >
