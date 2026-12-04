@@ -7,6 +7,7 @@ export interface MarketSnapshot {
   readonly price: number | null;
   readonly changePercent: number | null;
   readonly asOf: string | null;
+  readonly closeDate?: string;
 }
 
 export interface MarketSnapshotsResponse {

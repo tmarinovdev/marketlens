@@ -819,8 +819,10 @@ preserves the symbol through login. The quote and session candle endpoints
 verify the session independently.
 
 The detail page polls IEX quotes every 30 seconds during market hours while
-the tab is visible. Its default view uses 15-minute OHLC candles from the
-current or previous regular trading session, based on Alpaca's calendar.
+the tab is visible. Its default view uses five-minute OHLC candles from the
+current or most recent regular trading session, based on Alpaca's calendar.
+The detail chart spans the scheduled open and close, with empty slots for
+future bars or intervals with no trades. The dashboard keeps 15-minute bars.
 The line view reuses those candles for 1D and loads one history bundle for
 the longer ranges. TradingView Lightweight Charts loads when the chart is
 ready to display.
@@ -833,8 +835,9 @@ https://www.tradingview.com/
 
 Dashboard cards request batched snapshots first, then load historical charts
 asynchronously. The default `1D` chart uses 15-minute bars and refreshes every
-15 minutes while the market is open. When the market is closed, it displays the
-latest regular trading session. After `1D` is ready, the browser preloads one
+15 minutes while the market is open. When the market is closed, the chart displays
+the latest regular trading session and the card uses the daily close to calculate
+the change from the previous close. After `1D` is ready, the browser preloads one
 background bundle containing every longer range for all watched symbols. Range
 controls read from TanStack Query's cache and do not initiate requests.
 Time-series data is not persisted to Supabase.

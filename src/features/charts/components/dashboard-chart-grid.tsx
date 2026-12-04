@@ -13,6 +13,7 @@ interface ChartGridProps {
   readonly histories?: readonly MarketHistory[];
   readonly selectedRanges: Readonly<Record<string, ChartRange>>;
   readonly snapshotPending?: boolean;
+  readonly marketOpen?: boolean;
   readonly snapshotError?: boolean;
   readonly historyPending?: boolean;
   readonly historyError?: boolean;
@@ -28,6 +29,7 @@ export function DashboardChartGrid({
   histories = [],
   selectedRanges,
   snapshotPending = false,
+  marketOpen,
   snapshotError = false,
   historyPending = false,
   historyError = false,
@@ -82,6 +84,7 @@ export function DashboardChartGrid({
               )}
               range={range}
               snapshotPending={snapshotPending}
+              marketOpen={marketOpen}
               snapshotError={snapshotError}
               historyPending={
                 historyPending ||

@@ -8,13 +8,18 @@ import {
   type LineData,
   type Time,
   type UTCTimestamp,
+  type WhitespaceData,
 } from "lightweight-charts";
-import type { InstrumentSession } from "@/features/market-data/types/instrument-detail";
+import {
+  instrumentBarMinutes,
+  type InstrumentSession,
+} from "@/features/market-data/types/instrument-detail";
 import type { PricePoint } from "@/features/market-data/types/market-data";
 
-export type DetailChartData =
+export type DetailChartData = { session: InstrumentSession["session"] } & (
   | { mode: "candles"; candles: InstrumentSession["candles"] }
-  | { mode: "line"; points: readonly PricePoint[] };
+  | { mode: "line"; points: readonly PricePoint[] }
+);
 
 const intradayTime = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
@@ -32,10 +37,26 @@ function unixTime(timestamp: string): UTCTimestamp {
   return Math.floor(Date.parse(timestamp) / 1000) as UTCTimestamp;
 }
 
-function orderedPoints<T extends { time: UTCTimestamp }>(points: T[]): T[] {
-  return [...new Map(points.map((point) => [point.time, point])).values()].sort(
-    (a, b) => a.time - b.time,
-  );
+function chartPoints<T extends { time: UTCTimestamp }>(
+  points: T[],
+  session: DetailChartData["session"],
+): (T | WhitespaceData<UTCTimestamp>)[] {
+  const timeline = new Map<UTCTimestamp, T | WhitespaceData<UTCTimestamp>>();
+  if (session) {
+    const close = unixTime(session.closesAt);
+    for (
+      let seconds = Number(unixTime(session.opensAt));
+      seconds <= close;
+      seconds += instrumentBarMinutes * 60
+    ) {
+      const time = seconds as UTCTimestamp;
+      timeline.set(time, { time });
+    }
+    // Include the close even when it falls between bar starts.
+    timeline.set(close, { time: close });
+  }
+  for (const point of points) timeline.set(point.time, point);
+  return [...timeline.values()].sort((a, b) => a.time - b.time);
 }
 
 export default function DetailPriceChart({
@@ -50,6 +71,7 @@ export default function DetailPriceChart({
   const container = useRef<HTMLDivElement>(null);
   const update = useRef<((data: DetailChartData) => void) | null>(null);
   const mode = data.mode;
+  const usesSession = data.session !== null;
 
   useEffect(() => {
     const element = container.current;
@@ -63,8 +85,9 @@ export default function DetailPriceChart({
       },
       timeScale: {
         timeVisible: intraday,
-        // Keep fitContent from stretching a handful of opening candles.
-        maxBarSpacing: mode === "candles" ? 16 : 0,
+        // The session has a fixed timeline, so new prices fill its empty slots.
+        shiftVisibleRangeOnNewBar: !usesSession,
+        lockVisibleTimeRangeOnResize: usesSession,
         tickMarkFormatter: (time: Time) =>
           typeof time === "number" ? formatter.format(time * 1000) : null,
       },
@@ -112,6 +135,7 @@ export default function DetailPriceChart({
     });
     let hasFit = false;
     update.current = (next) => {
+      let pointCount: number;
       if (next.mode === "candles" && candles) {
         const values: CandlestickData<UTCTimestamp>[] = next.candles.map(
           ({ timestamp, open, high, low, close }) => ({
@@ -122,7 +146,9 @@ export default function DetailPriceChart({
             close,
           }),
         );
-        candles.setData(orderedPoints(values));
+        const points = chartPoints(values, next.session);
+        candles.setData(points);
+        pointCount = points.length;
       } else if (next.mode === "line" && line) {
         const values: LineData<UTCTimestamp>[] = next.points.map(
           ({ timestamp, price }) => ({
@@ -130,10 +156,27 @@ export default function DetailPriceChart({
             value: price,
           }),
         );
-        line.setData(orderedPoints(values));
-      }
+        const points = chartPoints(values, next.session);
+        line.setData(points);
+        pointCount = points.length;
+      } else return;
+
       if (!hasFit) {
-        chart.timeScale().fitContent();
+        const scale = chart.timeScale();
+        if (next.session) {
+          // Include the full session and leave room for the centered labels
+          // at both ends of the time axis.
+          const width = Math.max(scale.width(), 1);
+          const labelMargin = Math.min(32, width / 5);
+          const padding =
+            (pointCount * labelMargin) / (width - 2 * labelMargin);
+          scale.setVisibleLogicalRange({
+            from: -padding,
+            to: pointCount - 1 + padding,
+          });
+        } else {
+          scale.fitContent();
+        }
         hasFit = true;
       }
     };
@@ -142,11 +185,11 @@ export default function DetailPriceChart({
       observer.disconnect();
       chart.remove();
     };
-  }, [mode, intraday]);
+  }, [mode, intraday, usesSession]);
 
   useEffect(() => {
     update.current?.(data);
-  }, [data, intraday]);
+  }, [data, intraday, usesSession]);
 
   return (
     <div

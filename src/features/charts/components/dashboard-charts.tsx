@@ -97,6 +97,7 @@ function DashboardSnapshotCharts({
               instruments={instruments}
               snapshots={snapshotsData.snapshots}
               selectedRanges={selectedRanges}
+              marketOpen={snapshotsData.marketOpen}
               historyError
               onRangeChange={handleRangeChange}
               onRetry={() => {
@@ -112,6 +113,7 @@ function DashboardSnapshotCharts({
                 instruments={instruments}
                 snapshots={snapshotsData.snapshots}
                 selectedRanges={selectedRanges}
+                marketOpen={snapshotsData.marketOpen}
                 historyPending
                 onRangeChange={handleRangeChange}
               />
@@ -166,6 +168,7 @@ function DashboardHistoryGrid({
         ...(historyBundleQuery.data?.histories ?? []),
       ]}
       selectedRanges={selectedRanges}
+      marketOpen={marketOpen}
       onRangeChange={onRangeChange}
       longRangeStatus={longRangeStatus}
       onLongRangeRetry={

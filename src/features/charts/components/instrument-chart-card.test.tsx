@@ -20,6 +20,32 @@ const instrument = {
 } as const;
 
 describe("InstrumentChartCard", () => {
+  it("labels the closing price with its trading date and the closed market status", () => {
+    render(
+      <InstrumentChartCard
+        instrument={instrument}
+        snapshot={{
+          symbol: "AAPL",
+          price: 104,
+          changePercent: 4,
+          asOf: null,
+          closeDate: "2026-12-03",
+        }}
+        history={undefined}
+        range="1D"
+        marketOpen={false}
+        snapshotPending={false}
+        snapshotError={false}
+        historyPending
+        historyError={false}
+        onRangeChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Close Dec 3")).toBeVisible();
+    expect(screen.getByText("Closed", { exact: true })).toBeVisible();
+    expect(screen.getByText("+4.00%")).toBeVisible();
+  });
+
   it("shows snapshot data while history loads and changes ranges", async () => {
     const handleRangeChange = vi.fn();
     const user = userEvent.setup();
@@ -35,6 +61,7 @@ describe("InstrumentChartCard", () => {
         }}
         history={undefined}
         range="1D"
+        marketOpen
         snapshotPending={false}
         snapshotError={false}
         historyPending
@@ -45,6 +72,9 @@ describe("InstrumentChartCard", () => {
 
     expect(screen.getByText("$195.86")).toBeVisible();
     expect(screen.getByText("+1.42%")).toBeVisible();
+    expect(
+      screen.queryByText("Closed", { exact: true }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "1D" })).toHaveAttribute(
       "aria-pressed",
       "true",

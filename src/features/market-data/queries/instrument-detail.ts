@@ -4,6 +4,7 @@ import {
   fetchInstrumentSession,
   MarketRequestError,
 } from "../api/market-data";
+import { instrumentBarMinutes } from "../types/instrument-detail";
 
 function retryTransientFailure(failureCount: number, error: Error) {
   if (error instanceof MarketRequestError && error.status < 500) return false;
@@ -37,13 +38,20 @@ export function instrumentSessionOptions(
   symbol: string,
   marketOpen: boolean,
 ) {
-  const interval = 15 * 60_000;
+  const interval = instrumentBarMinutes * 60_000;
   return queryOptions({
     queryKey: ["instrument-session", userId, symbol] as const,
     queryFn: ({ signal }) => fetchInstrumentSession(symbol, signal),
     retry: retryTransientFailure,
     staleTime: interval,
-    refetchInterval: marketOpen ? interval : false,
+    refetchInterval: ({ state }) => {
+      const session = state.data?.session;
+      if (!session) return marketOpen ? interval : false;
+      const close = Date.parse(session.closesAt);
+      if (marketOpen) return Date.now() >= close ? 30_000 : interval;
+      // Fetch once after the close to include the final bar.
+      return state.dataUpdatedAt < close ? 30_000 : false;
+    },
     refetchIntervalInBackground: false,
   });
 }

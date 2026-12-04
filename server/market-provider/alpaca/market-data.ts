@@ -12,6 +12,7 @@ import type {
   InstrumentQuote,
   InstrumentSession,
 } from "@/features/market-data/types/instrument-detail";
+import { instrumentBarMinutes } from "../../../src/features/market-data/types/instrument-detail.ts";
 
 const ALPACA_DATA_URL = "https://data.alpaca.markets/v2/stocks";
 const ALPACA_CLOCK_URL = "https://paper-api.alpaca.markets/v2/clock";
@@ -184,20 +185,37 @@ function normalizeSnapshot(
     snapshot.dailyBar?.c ??
     null;
   const previousClose = snapshot.prevDailyBar?.c ?? null;
-  const changePercent =
-    latestValue !== null && previousClose !== null && previousClose !== 0
-      ? ((latestValue - previousClose) / previousClose) * 100
-      : null;
 
   return {
     symbol,
     price: latestValue,
-    changePercent,
+    changePercent: percentageChange(latestValue, previousClose),
     asOf:
       snapshot.latestTrade?.t ??
       snapshot.minuteBar?.t ??
       snapshot.dailyBar?.t ??
       null,
+  };
+}
+
+function percentageChange(price: number | null, previousClose: number | null) {
+  return price !== null && previousClose !== null && previousClose > 0
+    ? ((price - previousClose) / previousClose) * 100
+    : null;
+}
+
+function normalizeClosingSnapshot(
+  symbol: string,
+  snapshot: z.infer<typeof AlpacaSnapshotSchema> | undefined,
+): MarketSnapshot {
+  const bar = snapshot?.dailyBar;
+  const price = bar?.c ?? null;
+  return {
+    symbol,
+    price,
+    changePercent: percentageChange(price, snapshot?.prevDailyBar?.c ?? null),
+    asOf: null,
+    ...(bar && { closeDate: getNewYorkDateAndMinute(bar.t).date }),
   };
 }
 
@@ -241,7 +259,9 @@ export async function fetchAlpacaSnapshots(
 
   return {
     snapshots: symbols.map((symbol) =>
-      normalizeSnapshot(symbol, snapshots[symbol]),
+      clock.is_open
+        ? normalizeSnapshot(symbol, snapshots[symbol])
+        : normalizeClosingSnapshot(symbol, snapshots[symbol]),
     ),
     marketOpen: clock.is_open,
     nextOpen: clock.next_open,
@@ -295,6 +315,14 @@ const calendarSchema = z.array(
 const toMinute = (value: string) =>
   Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
 
+function sessionTime(date: string, time: string) {
+  // UTC noon is on the same calendar day in New York and gives us the
+  // local offset for this trading date, including daylight saving.
+  const utcNoon = new Date(`${date}T12:00:00Z`);
+  const localNoon = getNewYorkDateAndMinute(utcNoon.toISOString()).minute;
+  return new Date(utcNoon.getTime() + (toMinute(time) - localNoon) * 60_000);
+}
+
 export async function fetchInstrumentSession(
   symbol: string,
   options: MarketProviderRequestOptions,
@@ -310,35 +338,45 @@ export async function fetchInstrumentSession(
   );
   url.searchParams.set("end", today.date);
 
-  const [calendar, bars] = await Promise.all([
-    fetchImplementation(url, {
-      headers: alpacaHeaders(apiKey, apiSecret),
-      signal: AbortSignal.timeout(15_000),
-    }).then(async (response) =>
-      calendarSchema.parse(await parseAlpacaResponse(response, "calendar")),
-    ),
-    fetchHistoryBars([symbol], { timeframe: "15Min", start }, options, now),
-  ]);
-  const session = calendar
+  const response = await fetchImplementation(url, {
+    headers: alpacaHeaders(apiKey, apiSecret),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const calendar = calendarSchema.parse(
+    await parseAlpacaResponse(response, "calendar"),
+  );
+  const day = calendar
     .filter(
       ({ date, open }) =>
         date < today.date ||
         (date === today.date && toMinute(open) <= today.minute),
     )
     .sort((a, b) => b.date.localeCompare(a.date))[0];
-  const candles = session
-    ? (bars.get(symbol) ?? [])
-        .filter(({ t }) => {
-          const { date, minute } = getNewYorkDateAndMinute(t);
-          return (
-            date === session.date &&
-            minute >= toMinute(session.open) &&
-            minute < toMinute(session.close)
-          );
-        })
-        .map(normalizeCandle)
-    : [];
-  return { sessionDate: session?.date ?? null, candles };
+  if (!day) return { session: null, candles: [] };
+
+  const opensAt = sessionTime(day.date, day.open);
+  const closesAt = sessionTime(day.date, day.close);
+  const session = {
+    date: day.date,
+    opensAt: opensAt.toISOString(),
+    closesAt: closesAt.toISOString(),
+  };
+  if (now <= opensAt) return { session, candles: [] };
+
+  const end = now < closesAt ? now : closesAt;
+  const bars = await fetchHistoryBars(
+    [symbol],
+    { timeframe: `${instrumentBarMinutes}Min`, start: opensAt },
+    options,
+    end,
+  );
+  const candles = (bars.get(symbol) ?? [])
+    .filter(({ t }) => {
+      const time = Date.parse(t);
+      return time >= opensAt.getTime() && time < end.getTime();
+    })
+    .map(normalizeCandle);
+  return { session, candles };
 }
 
 async function fetchHistoryBars(

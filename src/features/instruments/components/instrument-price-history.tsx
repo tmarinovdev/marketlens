@@ -3,7 +3,10 @@ import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { CandlestickChart, ChartNoAxesCombined } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { marketHistoryBundleQueryOptions } from "@/features/market-data/queries/market-data";
-import type { InstrumentSession } from "@/features/market-data/types/instrument-detail";
+import {
+  instrumentBarMinutes,
+  type InstrumentSession,
+} from "@/features/market-data/types/instrument-detail";
 import {
   chartRanges,
   type ChartRange,
@@ -11,6 +14,7 @@ import {
 import {
   formatMarketTime,
   formatPrice,
+  formatSessionHours,
 } from "@/features/market-data/utils/format-market-data";
 import type { DetailChartData } from "./detail-price-chart";
 import { InstrumentPriceChartSkeleton } from "./instrument-detail-skeleton";
@@ -42,6 +46,7 @@ export function InstrumentPriceHistory({
   });
 
   const isSession = mode === "candles" || range === "1D";
+  const sessionHours = isSession ? (session.data?.session ?? null) : null;
   const activeQuery = isSession ? session : history;
   const candles = session.data?.candles ?? [];
   const points = isSession
@@ -49,10 +54,12 @@ export function InstrumentPriceHistory({
     : (history.data?.histories.find((item) => item.range === range)?.points ??
       []);
   const data: DetailChartData =
-    mode === "candles" ? { mode, candles } : { mode, points };
+    mode === "candles"
+      ? { mode, candles, session: sessionHours }
+      : { mode, points, session: sessionHours };
   const lastCandle = candles.at(-1);
   const hasData = mode === "candles" ? candles.length > 0 : points.length > 0;
-  const label = `${symbol} ${mode === "candles" ? "15-minute candlestick" : `${range} line`} chart`;
+  const label = `${symbol} ${mode === "candles" ? `${instrumentBarMinutes}-minute candlestick` : `${range} line`} chart`;
 
   return (
     <section
@@ -69,7 +76,7 @@ export function InstrumentPriceHistory({
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">
             {isSession
-              ? `15-minute bars · Eastern time${session.data?.sessionDate ? ` · ${session.data.sessionDate}` : ""}`
+              ? `${instrumentBarMinutes}-minute bars · ${sessionHours ? formatSessionHours(sessionHours) : "Eastern time"}`
               : `${range} · Closing prices`}
           </p>
         </div>
@@ -123,7 +130,7 @@ export function InstrumentPriceHistory({
       ) : hasData ? (
         <Suspense fallback={<InstrumentPriceChartSkeleton />}>
           <PriceChart
-            key={mode === "candles" ? session.data?.sessionDate : range}
+            key={sessionHours?.date ?? range}
             data={data}
             label={label}
             intraday={isSession || range === "1W"}

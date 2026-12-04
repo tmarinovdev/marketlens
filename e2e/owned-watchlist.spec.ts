@@ -60,6 +60,28 @@ test("opens instrument details from the dashboard and reuses history across line
     volume: 1000,
   };
   let historyRequests = 0;
+  await page.addInitScript(() => {
+    const fillText = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (
+      text,
+      x,
+      y,
+      maxWidth,
+    ) {
+      if (text === "9:30 AM" || text === "4:00 PM") {
+        const halfWidth = this.measureText(text).width / 2;
+        if (x >= halfWidth && x + halfWidth <= this.canvas.clientWidth) {
+          this.canvas.setAttribute(
+            text === "9:30 AM"
+              ? "data-open-label-visible"
+              : "data-close-label-visible",
+            "true",
+          );
+        }
+      }
+      return fillText.call(this, text, x, y, maxWidth);
+    };
+  });
 
   await page.route("**/auth/v1/user", (route) =>
     route.fulfill({
@@ -100,6 +122,7 @@ test("opens instrument details from the dashboard and reuses history across line
         return route.fulfill({
           json: {
             ...market,
+            marketOpen: true,
             name: "Apple",
             exchange: "NASDAQ",
             currency: "USD",
@@ -108,14 +131,21 @@ test("opens instrument details from the dashboard and reuses history across line
             previousClose: 100,
             asOf: timestamp,
             bid: 103,
-            ask: 105,
+            ask: null,
             quoteAsOf: timestamp,
             dailyBar: { ...candle, vwap: 102, trades: 40 },
           },
         });
       case "/api/market/instrument-session":
         return route.fulfill({
-          json: { sessionDate: "2026-11-16", candles: [candle] },
+          json: {
+            session: {
+              date: "2026-11-16",
+              opensAt: timestamp,
+              closesAt: "2026-11-16T21:00:00Z",
+            },
+            candles: [candle],
+          },
         });
       case "/api/market/history-bundle":
         if (url.searchParams.get("symbols") === "AAPL") historyRequests++;
@@ -151,11 +181,62 @@ test("opens instrument details from the dashboard and reuses history across line
   await detailsLink.click();
   await expect(page).toHaveURL(/\/instrument\/AAPL$/);
   const chart = page.getByRole("img", {
-    name: "AAPL 15-minute candlestick chart",
+    name: "AAPL 5-minute candlestick chart",
   });
   await expect(chart.locator("canvas").first()).toBeVisible();
+  await expect(page.getByText(/9:30 AM–4:00 PM ET/)).toBeVisible();
+  await expect(
+    chart.locator("canvas[data-open-label-visible][data-close-label-visible]"),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      chart.locator("canvas").evaluateAll((canvases) => {
+        for (const canvas of canvases) {
+          if (!(canvas instanceof HTMLCanvasElement)) continue;
+          const { width, height } = canvas;
+          const pixels = canvas
+            .getContext("2d")
+            ?.getImageData(0, 0, width, height).data;
+          if (!pixels) continue;
+          const columns: number[] = [];
+          for (let x = 0; x < width; x++) {
+            let candlePixels = 0;
+            for (let y = 0; y < height; y++) {
+              const i = (y * width + x) * 4;
+              if (
+                pixels[i] === 22 &&
+                pixels[i + 1] === 163 &&
+                pixels[i + 2] === 74 &&
+                pixels[i + 3] === 255
+              ) {
+                candlePixels++;
+                if (candlePixels === 8) {
+                  columns.push(x);
+                  break;
+                }
+              }
+            }
+          }
+          if (columns.length > 2) {
+            return (
+              columns[0]! < width / 10 &&
+              columns.at(-1)! < width / 10 &&
+              columns.length < width / 25
+            );
+          }
+        }
+        return false;
+      }),
+    )
+    .toBe(true);
   await expect(page.getByRole("heading", { name: "AAPL" })).toBeVisible();
   await expect(page.getByText("VWAP", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Ask", { exact: true }).locator(".."),
+  ).toContainText("Unavailable");
+  await expect(
+    page.getByText("Bid", { exact: true }).locator(".."),
+  ).toContainText("$103.00");
   await page.getByRole("button", { name: "Line", exact: true }).click();
   await expect(
     page

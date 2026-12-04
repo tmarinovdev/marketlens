@@ -36,6 +36,11 @@ const freshnessFormatter = new Intl.DateTimeFormat(undefined, {
   hour: "numeric",
   minute: "2-digit",
 });
+const closeDateFormatter = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
 
 interface InstrumentChartCardProps {
   readonly instrument: InstrumentSearchResult;
@@ -43,6 +48,7 @@ interface InstrumentChartCardProps {
   readonly history: MarketHistory | undefined;
   readonly range: ChartRange;
   readonly snapshotPending: boolean;
+  readonly marketOpen?: boolean;
   readonly snapshotError: boolean;
   readonly historyPending: boolean;
   readonly historyError: boolean;
@@ -56,6 +62,7 @@ export function InstrumentChartCard({
   history,
   range,
   snapshotPending,
+  marketOpen,
   snapshotError,
   historyPending,
   historyError,
@@ -74,6 +81,11 @@ export function InstrumentChartCard({
     ? "var(--positive-chart)"
     : "var(--negative-chart)";
   const changeIsPositive = (snapshot?.changePercent ?? 0) >= 0;
+  const freshness = snapshot?.closeDate
+    ? `Close ${closeDateFormatter.format(new Date(snapshot.closeDate))}`
+    : snapshot?.asOf
+      ? `As of ${freshnessFormatter.format(new Date(snapshot.asOf))}`
+      : null;
 
   return (
     <article className="flex min-h-72 flex-col overflow-hidden rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-sm">
@@ -81,12 +93,12 @@ export function InstrumentChartCard({
         <h3 className="shrink-0 text-lg font-semibold tracking-tight">
           {instrument.symbol}
         </h3>
-        <p className="truncate text-xs text-muted-foreground">
+        <p className="truncate text-xs text-muted-foreground truncate">
           {instrument.name}
         </p>
       </header>
 
-      <div className="mt-2 flex min-h-12 items-start gap-3">
+      <div className="mt-2 flex items-start gap-3">
         {snapshotPending ? (
           <>
             <span className="h-8 w-24 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
@@ -96,20 +108,14 @@ export function InstrumentChartCard({
           <p className="text-sm text-muted-foreground">Price unavailable</p>
         ) : (
           <>
-            <div>
-              <p className="text-2xl font-semibold tracking-tight tabular-nums">
-                {formatPrice(snapshot.price, instrument.currency, {
-                  fixedPrecision: true,
-                })}
-              </p>
-              {snapshot.asOf ? (
-                <p className="mt-0.5 text-[0.65rem] text-muted-foreground">
-                  As of {freshnessFormatter.format(new Date(snapshot.asOf))}
-                </p>
-              ) : null}
-            </div>
+            <p className="text-2xl font-semibold tracking-tight tabular-nums">
+              {formatPrice(snapshot.price, instrument.currency, {
+                fixedPrecision: true,
+              })}
+            </p>
             {snapshot.changePercent !== null ? (
               <span
+                title="Change vs. the previous session close"
                 className={
                   changeIsPositive
                     ? "mt-0.5 rounded-full bg-positive-surface px-2.5 py-1 text-xs font-semibold text-positive"
@@ -131,6 +137,19 @@ export function InstrumentChartCard({
         >
           <View className="size-6" aria-hidden="true" />
         </Link>
+      </div>
+
+      <div className="mt-1 flex items-left">
+        {freshness || marketOpen === false ? (
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.65rem] text-muted-foreground">
+            {freshness && <span>{freshness}</span>}
+            {marketOpen === false && (
+              <span className="rounded-full px-1.5 py-0.5 font-semibold text-negative">
+                Closed
+              </span>
+            )}
+          </div>
+        ) : null}
       </div>
 
       <div className="mt-2 flex min-h-28 flex-1 items-center">

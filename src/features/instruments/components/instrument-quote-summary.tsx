@@ -16,7 +16,7 @@ export function InstrumentQuoteSummary({
   const bar = quote.dailyBar;
   const change = quote.changePercent;
   const price = (value: number | null | undefined) =>
-    value == null ? "?" : formatPrice(value, quote.currency);
+    value == null ? "Unavailable" : formatPrice(value, quote.currency);
   const metrics = [
     ["Open", price(bar?.open)],
     ["Previous close", price(quote.previousClose)],
@@ -53,9 +53,15 @@ export function InstrumentQuoteSummary({
           )}
         </div>
         <div className="flex flex-col gap-2 sm:items-end">
-          <span className="w-fit rounded-full border border-border bg-card px-3 py-1 text-xs font-medium">
-            {quote.marketOpen ? "Market open" : "Market closed"}
-          </span>
+          {quote.marketOpen ? (
+            <span className="w-fit rounded-full border border-border bg-card px-3 py-1 text-xs font-medium">
+              Market open
+            </span>
+          ) : (
+            <span className="w-fit rounded-full bg-negative-surface bg-card px-3 py-1 text-xs font-medium text-negative">
+              Market closed
+            </span>
+          )}
           <p className="text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
             {price(quote.price)}
           </p>
@@ -87,7 +93,7 @@ export function InstrumentQuoteSummary({
       <p className="px-5 pb-5 text-xs text-muted-foreground sm:px-7">
         {bar && `Daily statistics for ${bar.timestamp.slice(0, 10)}. `}
         {quote.quoteAsOf &&
-          `Bid and ask as of ${formatMarketTime(quote.quoteAsOf)}.`}
+          `IEX quote as of ${formatMarketTime(quote.quoteAsOf)}.`}
       </p>
     </section>
   );

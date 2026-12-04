@@ -25,6 +25,39 @@ function bar(timestamp: string, close: number) {
 }
 
 describe("Alpaca market data", () => {
+  it("uses the completed daily close instead of a later trade when the market is closed", async () => {
+    const fetchImplementation: typeof fetch = async (input) => {
+      if (String(input).includes("/v2/clock")) {
+        return Response.json({
+          is_open: false,
+          next_open: "2026-12-04T09:30:00-05:00",
+        });
+      }
+      return Response.json({
+        AAPL: {
+          latestTrade: { t: "2026-12-04T00:00:00Z", p: 97 },
+          dailyBar: bar("2026-12-03T05:00:00Z", 104),
+          prevDailyBar: bar("2026-12-02T05:00:00Z", 100),
+        },
+      });
+    };
+
+    await expect(
+      fetchAlpacaSnapshots(["AAPL"], { ...options, fetchImplementation }),
+    ).resolves.toMatchObject({
+      marketOpen: false,
+      snapshots: [
+        {
+          symbol: "AAPL",
+          price: 104,
+          changePercent: 4,
+          closeDate: "2026-12-03",
+          asOf: null,
+        },
+      ],
+    });
+  });
+
   it("shows the previous shortened session before the next open and excludes after-hours bars", async () => {
     const now = new Date("2026-11-30T14:00:00Z");
     const session = await fetchInstrumentSession(
@@ -38,10 +71,15 @@ describe("Alpaca market data", () => {
               { date: "2026-11-30", open: "09:30", close: "16:00" },
             ]);
           }
+          const query = new URL(String(input)).searchParams;
+          expect(query.get("timeframe")).toBe("5Min");
+          expect(query.get("start")).toBe("2026-11-27T14:30:00.000Z");
+          expect(query.get("end")).toBe("2026-11-27T18:00:00.000Z");
           return Response.json({
             bars: {
               AAPL: [
-                bar("2026-11-27T17:45:00Z", 105),
+                bar("2026-11-27T14:30:00Z", 103),
+                bar("2026-11-27T17:55:00Z", 105),
                 bar("2026-11-27T18:00:00Z", 106),
                 bar("2026-11-30T13:45:00Z", 110),
               ],
@@ -53,10 +91,22 @@ describe("Alpaca market data", () => {
       now,
     );
     expect(session).toEqual({
-      sessionDate: "2026-11-27",
+      session: {
+        date: "2026-11-27",
+        opensAt: "2026-11-27T14:30:00.000Z",
+        closesAt: "2026-11-27T18:00:00.000Z",
+      },
       candles: [
         {
-          timestamp: "2026-11-27T17:45:00Z",
+          timestamp: "2026-11-27T14:30:00Z",
+          open: 102,
+          high: 104,
+          low: 101,
+          close: 103,
+          volume: 100,
+        },
+        {
+          timestamp: "2026-11-27T17:55:00Z",
           open: 104,
           high: 106,
           low: 103,
@@ -65,6 +115,39 @@ describe("Alpaca market data", () => {
         },
       ],
     });
+  });
+
+  it("uses today's full scheduled timeline while requesting only elapsed bars", async () => {
+    const now = new Date("2026-07-06T13:36:00Z");
+    const result = await fetchInstrumentSession(
+      "AAPL",
+      {
+        ...options,
+        fetchImplementation: async (input) => {
+          const url = new URL(String(input));
+          if (url.pathname.endsWith("/calendar")) {
+            return Response.json([
+              { date: "2026-07-06", open: "09:30", close: "16:00" },
+            ]);
+          }
+          expect(url.searchParams.get("start")).toBe(
+            "2026-07-06T13:30:00.000Z",
+          );
+          expect(url.searchParams.get("end")).toBe(now.toISOString());
+          return Response.json({
+            bars: { AAPL: [bar("2026-07-06T13:30:00Z", 105)] },
+            next_page_token: null,
+          });
+        },
+      },
+      now,
+    );
+    expect(result.session).toEqual({
+      date: "2026-07-06",
+      opensAt: "2026-07-06T13:30:00.000Z",
+      closesAt: "2026-07-06T20:00:00.000Z",
+    });
+    expect(result.candles).toHaveLength(1);
   });
 
   it("normalizes batched snapshots and market status", async () => {

@@ -15,6 +15,7 @@ const MarketSnapshotSchema = z.object({
   price: z.number().nullable(),
   changePercent: z.number().nullable(),
   asOf: z.iso.datetime({ offset: true }).nullable(),
+  closeDate: z.iso.date().optional(),
 });
 
 const MarketSnapshotsResponseSchema = z.object({

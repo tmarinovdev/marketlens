@@ -8,6 +8,8 @@ export const instrumentSymbolSchema = z
 
 const timestamp = z.iso.datetime({ offset: true });
 
+export const instrumentBarMinutes = 5;
+
 export const candleSchema = z.object({
   timestamp,
   open: z.number(),
@@ -18,7 +20,13 @@ export const candleSchema = z.object({
 });
 
 export const instrumentSessionSchema = z.object({
-  sessionDate: z.iso.date().nullable(),
+  session: z
+    .object({
+      date: z.iso.date(),
+      opensAt: timestamp,
+      closesAt: timestamp,
+    })
+    .nullable(),
   candles: z.array(candleSchema),
 });
 
@@ -49,3 +57,4 @@ export const instrumentDetailSchema = instrumentQuoteSchema.extend({
 export type InstrumentQuote = z.infer<typeof instrumentQuoteSchema>;
 export type InstrumentDetailQuote = z.infer<typeof instrumentDetailSchema>;
 export type InstrumentSession = z.infer<typeof instrumentSessionSchema>;
+export type InstrumentSessionHours = NonNullable<InstrumentSession["session"]>;

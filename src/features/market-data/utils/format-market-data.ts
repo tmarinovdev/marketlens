@@ -1,4 +1,5 @@
 import type { ChartRange } from "../types/market-data";
+import type { InstrumentSessionHours } from "../types/instrument-detail";
 
 const compactCount = new Intl.NumberFormat("en-US", {
   notation: "compact",
@@ -18,6 +19,11 @@ const marketTime = new Intl.DateTimeFormat("en-US", {
   timeZoneName: "short",
 });
 const chartTime = new Intl.DateTimeFormat(undefined, {
+  hour: "numeric",
+  minute: "2-digit",
+});
+const sessionTime = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
   hour: "numeric",
   minute: "2-digit",
 });
@@ -55,4 +61,12 @@ export function formatMarketTime(timestamp: string) {
 
 export function formatChartTime(timestamp: string, range: ChartRange) {
   return (range === "1D" ? chartTime : chartDate).format(new Date(timestamp));
+}
+
+export function formatSessionHours({
+  date,
+  opensAt,
+  closesAt,
+}: InstrumentSessionHours) {
+  return `${date} · ${sessionTime.format(new Date(opensAt))}–${sessionTime.format(new Date(closesAt))} ET`;
 }
